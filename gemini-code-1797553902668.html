@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IPアドレス＆ネットワーク構築シミュレーター（全15ステージ・DHCP/DNS対応）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    background: #f0f4f8;
+    color: #1e293b;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    background: #2563eb;
+    color: #fff;
+    padding: 10px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  }
+  header h1 { font-size: 1.05rem; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .progress-pill {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.45);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: bold;
+  }
+  .btn {
+    border: none;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: 0.15s;
+  }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-dict { background: #facc15; color: #1e293b; padding: 7px 13px; font-size: 0.86rem; }
+  .btn-primary { background: #2563eb; color: #fff; width: 100%; padding: 11px; font-size: 0.98rem; margin-top: 2px; }
+  .btn-hint { background: #e2e8f0; color: #334155; font-size: 0.78rem; padding: 4px 9px; margin-top: 5px; }
+  .btn-route { background: #f97316; color: #fff; font-size: 0.78rem; padding: 5px 9px; }
+
+  .main {
+    display: grid;
+    grid-template-columns: 335px 1fr;
+    gap: 12px;
+    padding: 12px;
+    flex: 1;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .main { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 13px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  label { font-size: 0.79rem; font-weight: bold; color: #475569; display: block; margin-bottom: 3px; }
+  select, input {
+    width: 100%;
+    padding: 7px 9px;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.86rem;
+  }
+  select:focus, input:focus { outline: none; border-color: #2563eb; }
+
+  .mission-box {
+    background: #eff6ff;
+    border-left: 4px solid #2563eb;
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-size: 0.83rem;
+    line-height: 1.45;
+  }
+  .hint-text {
+    display: none;
+    margin-top: 6px;
+    padding: 7px;
+    background: #fef9c3;
+    border-radius: 6px;
+    font-size: 0.79rem;
+    color: #854d0e;
+  }
+  .hint-text.show { display: block; }
+
+  .port-note {
+    background: #f3e8ff;
+    border: 1px solid #d8b4fe;
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-size: 0.75rem;
+    color: #581c87;
+    line-height: 1.4;
+  }
+
+  .row-2 { display: grid; grid-template-columns: 1.65fr 1.35fr; gap: 8px; }
+
+  .canvas-wrap {
+    background: #fff;
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .builder-bar {
+    display: none;
+    background: #f0fdf4;
+    border: 2px solid #86efac;
+    border-radius: 9px;
+    padding: 7px 9px;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+  .builder-bar.active { display: flex; }
+  .b-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    background: #fff;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+  }
+  .b-group-title { font-size: 0.71rem; font-weight: bold; color: #475569; margin-right: 2px; }
+  .b-net { background: #eab308; color: #1e293b; font-size: 0.73rem; padding: 4px 6px; }
+  .b-lan { background: #0284c7; color: #fff; font-size: 0.73rem; padding: 4px 6px; }
+  .b-wan { background: #7e22ce; color: #fff; font-size: 0.73rem; padding: 4px 6px; }
+  .b-sch { background: #16a34a; color: #fff; font-size: 0.73rem; padding: 4px 6px; }
+  .b-clr { background: #64748b; color: #fff; font-size: 0.73rem; padding: 4px 7px; margin-left: auto; }
+
+  .monitor {
+    background: #0f172a;
+    color: #f8fafc;
+    font-family: monospace;
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tag-out { background: #0284c7; color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: bold; }
+  .tag-in { background: #7e22ce; color: #fff; padding: 3px 8px; border-radius: 6px; font-weight: bold; }
+
+  .status-bar {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 0.86rem;
+    color: #0f172a;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+  }
+  .status-ok { background: #dcfce7; border-color: #22c55e; color: #166534; }
+  .status-err { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+
+  svg { width: 100%; height: 475px; background: #f8fafc; border-radius: 8px; }
+  .node-label { font-size: 11.5px; font-weight: bold; fill: #1e293b; text-anchor: middle; }
+  .ip-label { font-size: 10.5px; font-family: monospace; fill: #0f172a; text-anchor: middle; font-weight: bold; }
+  .zone-title { font-size: 13px; font-weight: bold; }
+  .label-bg { fill: rgba(255, 255, 255, 0.94); stroke: #cbd5e1; stroke-width: 1; rx: 5; }
+
+  /* 共通モーダル */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.65);
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #fff;
+    max-width: 650px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px; }
+  .term-card {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .term-card h3 { color: #1d4ed8; font-size: 1rem; margin-bottom: 4px; }
+  .term-card p { font-size: 0.88rem; line-height: 1.55; }
+  .badge-school {
+    display: inline-block;
+    background: #dbeafe;
+    color: #1e40af;
+    font-weight: bold;
+    font-size: 0.78rem;
+    padding: 2px 7px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+  }
+
+  /* ステージクリア専用ポップアップ */
+  .clear-modal {
+    max-width: 440px;
+    text-align: center;
+    padding: 28px 24px;
+    border: 4px solid #22c55e;
+    animation: popIn 0.25s ease-out;
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.8); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .clear-icon { font-size: 3.4rem; margin-bottom: 8px; }
+  .clear-title { font-size: 1.55rem; color: #15803d; font-weight: bold; margin-bottom: 6px; }
+  .clear-stage-name {
+    background: #dcfce7;
+    color: #166534;
+    font-weight: bold;
+    font-size: 0.92rem;
+    padding: 7px 12px;
+    border-radius: 8px;
+    margin: 10px 0;
+  }
+  .clear-detail { font-size: 0.88rem; color: #334155; line-height: 1.55; margin-bottom: 18px; }
+  .clear-actions { display: flex; gap: 10px; justify-content: center; }
+  .btn-next { background: #16a34a; color: #fff; font-size: 0.95rem; padding: 10px 18px; }
+  .btn-stay { background: #e2e8f0; color: #334155; font-size: 0.9rem; padding: 10px 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌐 IPアドレス＆ネットワーク構築シミュレーター（全15ステージ）</h1>
+  <div class="header-right">
+    <span id="progressPill" class="progress-pill">🏆 クリア: 0 / 15</span>
+    <button class="btn btn-dict" onclick="toggleModal(true)">📖 キーワード辞典</button>
+  </div>
+</header>
+
+<div class="main">
+  <!-- 左操作パネル -->
+  <div class="panel">
+    <div>
+      <label for="stageSelect">🎯 モード・ステージ選択（全15問＋自由構築）</label>
+      <select id="stageSelect" onchange="loadStage()"></select>
+    </div>
+
+    <div class="mission-box">
+      <div id="missionDesc"></div>
+      <button class="btn btn-hint" onclick="toggleHint()">💡 ヒントを見る / 隠す</button>
+      <div id="hintText" class="hint-text"></div>
+    </div>
+
+    <div>
+      <label for="srcSelect">📤 送信元（出発する端末と出口ポート）</label>
+      <select id="srcSelect"></select>
+    </div>
+
+    <div class="row-2">
+      <div>
+        <label for="dstIp">📮 宛先IP / ドメイン名</label>
+        <input type="text" id="dstIp" placeholder="例: www.example.jp">
+      </div>
+      <div>
+        <label for="dstPort">📥 宛先サービスポート</label>
+        <input type="number" id="dstPort" value="80" placeholder="80/443/25">
+      </div>
+    </div>
+
+    <div class="port-note">
+      💡 <b>DNS名前解決ポート（自動: 53）</b><br>
+      ドメイン名を入力すると自動で<b>DNS（53番）</b>を経由します。IPアドレスを直接入力した場合はDNSをスキップして直接宛先へ向かいます。
+    </div>
+
+    <div id="routeControlRow" style="display:flex; justify-content:space-between; align-items:center; background:#fff7ed; padding:7px 10px; border-radius:8px; border:1px solid #fed7aa;">
+      <span style="font-size:0.8rem; font-weight:bold; color:#9a3412;">WAN経路: <span id="routeLabel">メイン経路 (A)</span></span>
+      <button class="btn btn-route" onclick="cycleRoute()">🔄 ルート切替</button>
+    </div>
+
+    <button class="btn btn-primary" onclick="startPacket()">🚀 データを送信する</button>
+  </div>
+
+  <!-- 右ネットワーク図＆横並び構築ツールバー -->
+  <div class="canvas-wrap">
+    <div id="builderBar" class="builder-bar">
+      <div class="b-group">
+        <span class="b-group-title">中継・境界:</span>
+        <button class="btn b-net" onclick="addInfra('homeAp')">＋自宅AP</button>
+        <button class="btn b-net" onclick="addInfra('homeRouter')">＋自宅ルータ</button>
+        <button class="btn b-net" onclick="addInfra('wanRouters')">＋WANルータ</button>
+        <button class="btn b-net" onclick="addInfra('schoolRouter')">＋学校ルータ</button>
+        <button class="btn b-net" onclick="addInfra('schoolHub')">＋学校HUB</button>
+      </div>
+      <div class="b-group">
+        <span class="b-group-title">自宅LAN:</span>
+        <button class="btn b-lan" onclick="addDevice('homePc')">＋PC</button>
+        <button class="btn b-lan" onclick="addDevice('homeDhcp')">＋DHCP</button>
+        <button class="btn b-lan" onclick="addDevice('homeFile')">＋ファイルSrv</button>
+        <button class="btn b-lan" onclick="addDevice('homePrint')">＋プリントSrv</button>
+      </div>
+      <div class="b-group">
+        <span class="b-group-title">WAN/学校:</span>
+        <button class="btn b-wan" onclick="addDevice('wanDns')">＋DNS Srv</button>
+        <button class="btn b-wan" onclick="addDevice('wanWeb')">＋WebSrv</button>
+        <button class="btn b-wan" onclick="addDevice('wanMail')">＋メールSrv</button>
+        <button class="btn b-sch" onclick="addDevice('schoolPc')">＋学校PC</button>
+      </div>
+      <button class="btn b-clr" onclick="clearAllSandbox()" title="配置をリセット">🗑️ 更地に戻す</button>
+    </div>
+
+    <div class="monitor">
+      <span class="tag-out">📤 出発(出口): <span id="monSrc">未送信</span></span>
+      <span style="font-size:1.1rem; color:#facc15;">➔</span>
+      <span class="tag-in">📥 到着(入口): <span id="monDst">未送信</span></span>
+      <span style="font-size:0.76rem; color:#94a3b8;">※機器クリックで詳細/削除</span>
+    </div>
+
+    <div id="statusBar" class="status-bar">
+      <span>機器をクリックするとIPアドレスや入口・出口ポートの役割を確認できます。</span>
+    </div>
+
+    <svg id="netSvg" viewBox="0 0 940 500">
+      <rect x="10" y="10" width="285" height="480" rx="12" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2"/>
+      <text x="152" y="32" class="zone-title" fill="#0369a1" text-anchor="middle">🏠 自分のLAN (192.168.1.0/24)</text>
+
+      <rect x="310" y="10" width="335" height="480" rx="12" fill="#f3e8ff" stroke="#a855f7" stroke-width="2"/>
+      <text x="477" y="32" class="zone-title" fill="#6b21a8" text-anchor="middle">🌍 インターネット (WAN)</text>
+
+      <rect x="660" y="10" width="270" height="480" rx="12" fill="#dcfce7" stroke="#22c55e" stroke-width="2"/>
+      <text x="795" y="32" class="zone-title" fill="#15803d" text-anchor="middle">🏫 学校LAN (192.168.10.0/24)</text>
+
+      <g id="linesLayer"></g>
+      <g id="nodesLayer"></g>
+
+      <g id="packet" visibility="hidden">
+        <circle id="packetBg" cx="0" cy="0" r="15" fill="#2563eb" stroke="#fff" stroke-width="2.5"/>
+        <text id="packetIcon" x="0" y="5" font-size="14" text-anchor="middle">✉️</text>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<!-- ステージクリア専用モーダル -->
+<div id="clearModal" class="modal-bg">
+  <div class="modal clear-modal">
+    <div class="clear-icon">🎉</div>
+    <div class="clear-title">ステージクリア！</div>
+    <div id="clearStageName" class="clear-stage-name"></div>
+    <div id="clearDetail" class="clear-detail"></div>
+    <div class="clear-actions">
+      <button class="btn btn-stay" onclick="closeClearModal()">この画面にとどまる</button>
+      <button id="btnNextStage" class="btn btn-next" onclick="goNextStage()">➡️ 次のステージへ進む</button>
+    </div>
+  </div>
+</div>
+
+<!-- キーワード辞典モーダル -->
+<div id="dictModal" class="modal-bg" onclick="if(event.target===this) toggleModal(false)">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>📖 キーワード辞典（学校・クラスで理解しよう！）</h2>
+      <button class="btn" style="background:#e2e8f0" onclick="toggleModal(false)">✕ 閉じる</button>
+    </div>
+
+    <div class="term-card">
+      <span class="badge-school">🏫 たとえ：クラス・出席番号 と 学校の住所</span>
+      <h3>1. IPアドレス（プライベートIP ／ グローバルIP）</h3>
+      <p>
+        ・<b>プライベートIP（192.168.x.x など）</b>＝「<b>〇年〇組 出席番号〇番</b>」。LANの中だけで通じる番号です。<br>
+        ・<b>グローバルIP（198.51.100.10 など）</b>＝「<b>〇〇高等学校の住所</b>」。インターネット全体で世界に1つだけの住所です。
+      </p>
+    </div>
+
+    <div class="term-card">
+      <span class="badge-school">🏫 たとえ：担任の先生が出席番号を自動で配る仕組み</span>
+      <h3>2. DHCP（自動IPアドレス割り当て）</h3>
+      <p>
+        新しい生徒（PCやスマホ）がクラス（LAN）に入ってきたとき、<b>「君は192.168.1.2番ね！」と出席番号（IPアドレス）を自動で割り振ってくれる仕組み</b>です。
+      </p>
+    </div>
+
+    <div class="term-card">
+      <span class="badge-school">🏫 たとえ：学校の名前から住所を教えてくれる「電話帳・案内係」</span>
+      <h3>3. DNS（名前解決・ポート53は自動使用）</h3>
+      <p>
+        <b>DNSサーバー（📥入口ポート: 53）</b>は、<code>www.example.jp</code> のようなドメイン名を <code>198.51.100.10</code> のようなIPアドレスに変換してくれる案内係です。<br>
+        ※最初からIPアドレスを直接指定した場合は、DNSに聞きに行く必要がないためスキップして直接宛先へ向かいます。
+      </p>
+    </div>
+
+    <div class="term-card">
+      <span class="badge-school">🏫 たとえ：校門の事務室での宛名書き換え</span>
+      <h3>4. NAT（ナット：アドレス変換）</h3>
+      <p>
+        校門の事務室（<b>ルーター</b>）が、外へ出すときに差出人を「<b>学校の住所（グローバルIP）</b>」に書き換え、返事が来たら元の「<b>クラス・出席番号</b>」に戻して届ける仕組みです。
+      </p>
+    </div>
+
+    <div class="term-card">
+      <span class="badge-school">🏫 たとえ：青い「📤出口」から出て、紫の「📥入口ドア」へ入る</span>
+      <h3>5. ポート番号（出口ポート ／ 入口ポート）</h3>
+      <p>
+        ・<b style="color:#0284c7;">📤 出口ポート（50123〜）</b>：自分のPCやスマホがデータを送り出すときに使う出発口番号。<br>
+        ・<b style="color:#7e22ce;">📥 入口ポート</b>：サーバーに着いたあと「どの教室のドアに入るか」を指定する専用番号です。<br>
+         └ <b>80 / 443</b>：Web / <b>25 / 110</b>：メール / <b>53</b>：DNS / <b>445</b>：ファイル / <b>9100</b>：プリント
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+const stages = [
+  {
+    title: "🛠️ ゼロからネットワーク構築モード（更地から自由に作成！）",
+    desc: "最初は3つの枠だけ！DHCP・DNS・ルーター・AP・各種サーバーを自由に配置して、通信や名前解決を実験しよう！",
+    hint: "「＋自宅AP」「＋PC」「＋DHCP」でIPを自動配布！さらに「＋自宅ルータ」「＋WANルータ」「＋DNS Srv」「＋WebSrv」を置けばドメイン名で通信できます。",
+    isBuilder: true,
+    check: () => true,
+    failedRouters: []
+  },
+  {
+    title: "ST.1【基礎】同じクラス(自宅LAN)のPCへ送ろう",
+    desc: "自宅スマホ（📤出口:50123）から、同じ自宅LANにある「自宅ノートPC」へデータを届けよう！",
+    hint: "左側の「自宅ノートPC」のIPアドレス（192.168.1.3）を宛先IPに入力して送信しよう。",
+    check: (s) => s.src === "phone" && s.dst === "192.168.1.3",
+    failedRouters: []
+  },
+  {
+    title: "ST.2【応用】インターネットのWebサーバーへ！",
+    desc: "自宅スマホから、インターネット上にある「Webサーバー」の📥入口ドアを開けてアクセスしよう！",
+    hint: "紫エリアにあるWebサーバーのIP（198.51.100.10）と、宛先サービスポート（80 または 443）を指定しよう。",
+    check: (s) => s.src === "phone" && s.dst === "198.51.100.10" && [80, 443].includes(s.port),
+    failedRouters: []
+  },
+  {
+    title: "ST.3【応用】学校のネットワークへ届けよう",
+    desc: "自宅のノートPCから「学校LAN」宛てにデータを送信しよう！（学校の外側の窓口はどこかな？）",
+    hint: "送信元を「自宅ノートPC」に変え、学校ルーターのIP（198.51.100.50）とポート（80または443）を指定しよう。",
+    check: (s) => s.src === "laptop" && s.dst === "198.51.100.50" && [80, 443].includes(s.port),
+    failedRouters: []
+  },
+  {
+    title: "ST.4【障害対応】ルーターA故障！迂回せよ",
+    desc: "メインの「ルーターA」が故障中！Webサーバーへ安全にデータを届けるにはどうすればいい？",
+    hint: "「🔄 ルート切替」ボタンで迂回ルート（B→C または D→E）に切り替え、Webサーバー（198.51.100.10）へ送ろう。",
+    check: (s) => s.dst === "198.51.100.10" && s.routeIdx !== 0 && [80, 443].includes(s.port),
+    failedRouters: ["routerA"]
+  },
+  {
+    title: "ST.5【難関】サブネットの罠を見抜け！",
+    desc: "「別クラス端末（192.168.2.9）」から自宅ノートPCへ送れるか試して、正しい端末から送り直そう！",
+    hint: "ネットワーク部（192.168.1）が同じ「自宅スマホ」を送信元にして、192.168.1.3 へ送ろう。",
+    check: (s) => s.src === "phone" && s.dst === "192.168.1.3",
+    failedRouters: []
+  },
+  {
+    title: "ST.6【難関】入口ドア番号（ポート443）を指定せよ",
+    desc: "Webサーバーの暗号化通信（HTTPS）用の📥入口ドアを開けてアクセスしよう！",
+    hint: "宛先IPは 198.51.100.10、宛先サービスポートを「443」に変更して送信しよう。",
+    check: (s) => s.dst === "198.51.100.10" && s.port === 443,
+    failedRouters: []
+  },
+  {
+    title: "ST.7【総合】トラブル復旧＆学校へHTTPS送信",
+    desc: "ルーターA故障中！自宅ノートPCから学校LANへ「ポート443」でデータを届けよう！",
+    hint: "①送信元=自宅ノートPC ②宛先IP=198.51.100.50 ③ポート=443 ④ルート切替=迂回ルート の4つを揃えよう！",
+    check: (s) => s.src === "laptop" && s.dst === "198.51.100.50" && s.port === 443 && s.routeIdx !== 0,
+    failedRouters: ["routerA"]
+  },
+  {
+    title: "ST.8【新サーバー】メールサーバーへ送信せよ！",
+    desc: "「メールサーバー」にメール送信（SMTP）用のポート番号を指定してデータを届けよう！",
+    hint: "メールサーバーのIP（198.51.100.25）と、送信用のポート（25）を指定しよう。",
+    check: (s) => s.dst === "198.51.100.25" && s.port === 25,
+    failedRouters: []
+  },
+  {
+    title: "ST.9【多段障害】メイン＆迂回1が同時に故障！",
+    desc: "ルーターAとルーターBが同時に故障中！生き残っているルートを探してWebサーバー（ポート443）へ届けよう！",
+    hint: "「🔄 ルート切替」を2回押して「迂回ルート2 (D→E)」を選び、198.51.100.10 のポート 443 へ送ろう。",
+    check: (s) => s.dst === "198.51.100.10" && s.port === 443 && s.routeIdx === 2,
+    failedRouters: ["routerA", "routerB"]
+  },
+  {
+    title: "ST.10【難関】多重障害の網を抜けメール受信！",
+    desc: "ルーターA・B故障中！自宅ノートPCからメールサーバーの受信ドア（ポート110）へ届けよう！",
+    hint: "①送信元=自宅ノートPC ②宛先IP=198.51.100.25 ③ポート=110 ④ルート=迂回ルート2(D→E) を揃えよう！",
+    check: (s) => s.src === "laptop" && s.dst === "198.51.100.25" && s.port === 110 && s.routeIdx === 2,
+    failedRouters: ["routerA", "routerB"]
+  },
+  {
+    title: "ST.11【DNS】ドメイン名でWebサーバーへ！",
+    desc: "数字のIPではなく、ドメイン名「www.example.jp」を使ってWebサーバーへ安全（HTTPS）にアクセスしよう！",
+    hint: "宛先欄に「www.example.jp」、宛先サービスポートに「443」を入力して送信しよう（IPアドレスを直接入れるとDNSをスキップします）。",
+    check: (s) => s.resolvedByDns && s.dst === "198.51.100.10" && s.port === 443,
+    requiresDns: true,
+    failedRouters: [],
+    includeDns: true
+  },
+  {
+    title: "ST.12【DNS】ドメイン名でメールを送信せよ！",
+    desc: "ドメイン名「mail.example.jp」を使ってメール送信（SMTP）を行おう！",
+    hint: "宛先欄に「mail.example.jp」、宛先サービスポートに送信用の「25」を入力して送信しよう。",
+    check: (s) => s.resolvedByDns && s.dst === "198.51.100.25" && s.port === 25,
+    requiresDns: true,
+    failedRouters: [],
+    includeDns: true
+  },
+  {
+    title: "ST.13【DHCP】IP未割当(0.0.0.0)のPCを救え！",
+    desc: "自宅LANのPCのIPが「0.0.0.0（未割当）」のまま！上のボタンから「＋DHCP」を設置してIPを割り当て、Webサーバー（80/443）へ送ろう！",
+    hint: "まず緑枠の「＋DHCP」ボタンをクリック！自動でIPが割り振られたら、宛先「198.51.100.10」ポート「80」または「443」へ送信しよう。",
+    isBuilder: true,
+    presetDhcpChallenge: true,
+    check: (s) => s.dst === "198.51.100.10" && [80, 443].includes(s.port),
+    failedRouters: []
+  },
+  {
+    title: "ST.14【DHCP＋DNS】IP取得＆名前解決でメール受信！",
+    desc: "IP未割当のPCにDHCPでIPを配り、「mail.example.jp」の受信窓口（POP3）へアクセスしよう！",
+    hint: "①「＋DHCP」を設置 ②宛先欄に「mail.example.jp」 ③サービスポートに受信用の「110」を入れて送信しよう！",
+    isBuilder: true,
+    presetDhcpChallenge: true,
+    requiresDns: true,
+    includeDns: true,
+    check: (s) => s.resolvedByDns && s.dst === "198.51.100.25" && s.port === 110,
+    failedRouters: []
+  },
+  {
+    title: "ST.15【最終決戦】多重障害＋DHCP＋DNS＋HTTPS！",
+    desc: "IP未割当＆ルーターA・B同時故障中！すべての知識を使って「www.example.jp」へHTTPSで通信しよう！",
+    hint: "①「＋DHCP」を設置 ②「🔄ルート切替」で迂回ルート2(D→E)を選択 ③宛先「www.example.jp」 ④サービスポート「443」で送信！",
+    isBuilder: true,
+    presetDhcpChallenge: true,
+    requiresDns: true,
+    includeDns: true,
+    check: (s) => s.resolvedByDns && s.dst === "198.51.100.10" && s.port === 443 && s.routeIdx === 2,
+    failedRouters: ["routerA", "routerB"]
+  }
+];
+
+const homeSlots = [[72, 82], [72, 192], [72, 302], [72, 412]];
+const wanSlots = [[390, 70], [565, 70], [477, 70]];
+const schoolSlots = [[875, 125], [875, 255], [875, 385]];
+
+const infraCoords = {
+  homeAp: [167, 245],
+  homeRouter: [255, 245],
+  routerA: [477, 205],
+  routerB: [405, 315],
+  routerC: [550, 315],
+  routerD: [405, 420],
+  routerE: [550, 420],
+  schoolRouter: [700, 245],
+  schoolHub: [788, 245]
+};
+
+let netState = { infra: {}, homeDevices: [], wanServers: [], schoolDevices: [] };
+let counters = { home: 2, wan: 10, school: 2 };
+const routeNames = ["メイン経路 (A)", "迂回ルート1 (B→C)", "迂回ルート2 (D→E)"];
+let currentStage = 1;
+let cleared = new Set();
+let routeIdx = 0;
+let animating = false;
+
+function updateProgressPill() {
+  const stageClearCount = [...cleared].filter(idx => idx >= 1).length;
+  document.getElementById("progressPill").textContent = `🏆 クリア: ${stageClearCount} / 15`;
+}
+
+function showClearModal(stageTitle, detailText) {
+  document.getElementById("clearStageName").textContent = stageTitle;
+  document.getElementById("clearDetail").textContent = detailText;
+  const nextBtn = document.getElementById("btnNextStage");
+  if (currentStage >= 1 && currentStage < stages.length - 1) {
+    nextBtn.style.display = "inline-block";
+    nextBtn.textContent = `➡️ 次のステージ（ST.${currentStage + 1}）へ進む`;
+  } else {
+    nextBtn.style.display = "none";
+  }
+  document.getElementById("clearModal").classList.add("open");
+}
+
+function closeClearModal() {
+  document.getElementById("clearModal").classList.remove("open");
+}
+
+function goNextStage() {
+  closeClearModal();
+  if (currentStage < stages.length - 1) {
+    document.getElementById("stageSelect").value = currentStage + 1;
+    loadStage();
+  }
+}
+
+function setupPresetState(st) {
+  const includeDns = !!st.includeDns;
+  const dhcpChallenge = !!st.presetDhcpChallenge;
+  netState = {
+    infra: { homeAp: true, homeRouter: true, wanRouters: true, schoolRouter: true, schoolHub: true },
+    homeDevices: dhcpChallenge ? [
+      { id: "phone", name: "自宅PC(未設定)", ip: "0.0.0.0", icon: "💻", outPort: 50123, inPorts: null, isClient: true, wrongSubnet: false }
+    ] : [
+      { id: "phone", name: "自宅スマホ", ip: "192.168.1.2", icon: "📱", outPort: 50123, inPorts: null, isClient: true, wrongSubnet: false },
+      { id: "laptop", name: "自宅ノートPC", ip: "192.168.1.3", icon: "💻", outPort: 50124, inPorts: null, isClient: true, wrongSubnet: false },
+      { id: "otherSubnet", name: "別クラス端末", ip: "192.168.2.9", icon: "📟", outPort: 50199, inPorts: null, isClient: true, wrongSubnet: true }
+    ],
+    wanServers: [
+      { id: "webServer", name: "Webサーバー", ip: "198.51.100.10", domain: "www.example.jp", icon: "🖥️", inPorts: [80, 443], portText: "80 / 443" },
+      { id: "mailServer", name: "メールサーバー", ip: "198.51.100.25", domain: "mail.example.jp", icon: "📧", inPorts: [25, 110], portText: "25 / 110" },
+      ...(includeDns ? [{ id: "w_dns", name: "DNSサーバー", ip: "198.51.100.53", domain: "", icon: "📖", inPorts: [53], portText: "53(自動)", isDns: true }] : [])
+    ],
+    schoolDevices: [
+      { id: "schoolPc", name: "学校PC", ip: "192.168.10.2", icon: "🖥️", isClient: false },
+      { id: "schoolTab", name: "学校タブレット", ip: "192.168.10.3", icon: "📲", isClient: false }
+    ]
+  };
+  counters = { home: 2, wan: 10, school: 2 };
+}
+
+function clearAllSandbox() {
+  netState = {
+    infra: { homeAp: false, homeRouter: false, wanRouters: false, schoolRouter: false, schoolHub: false },
+    homeDevices: [],
+    wanServers: [],
+    schoolDevices: []
+  };
+  counters = { home: 2, wan: 10, school: 2 };
+  renderAll();
+  setStatus("🗑️ 更地（3つの枠だけ）にしました！図の上のツールバーから機器を配置しよう！", "");
+}
+
+function initSelect() {
+  const sel = document.getElementById("stageSelect");
+  sel.innerHTML = "";
+  stages.forEach((st, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx;
+    opt.textContent = (cleared.has(idx) && idx >= 1 ? "✅ " : "") + st.title;
+    sel.appendChild(opt);
+  });
+  sel.value = currentStage;
+  updateProgressPill();
+}
+
+function loadStage() {
+  currentStage = Number(document.getElementById("stageSelect").value);
+  const st = stages[currentStage];
+  document.getElementById("missionDesc").textContent = st.desc;
+  const hintEl = document.getElementById("hintText");
+  hintEl.textContent = "💡 " + st.hint;
+  hintEl.classList.remove("show");
+
+  document.getElementById("builderBar").classList.toggle("active", !!st.isBuilder);
+
+  if (st.isBuilder && !st.presetDhcpChallenge) {
+    clearAllSandbox();
+  } else {
+    setupPresetState(st);
+    renderAll();
+    setStatus("準備完了！設定を確認して「データを送信する」を押そう。", "");
+  }
+  routeIdx = 0;
+  updateRouteUI();
+  document.getElementById("packet").setAttribute("visibility", "hidden");
+}
+
+function addInfra(key) {
+  if (netState.infra[key]) {
+    setStatus("ℹ️ その機器はすでに配置されています（クリックすると削除できます）。", "");
+    return;
+  }
+  netState.infra[key] = true;
+  renderAll();
+  updateRouteUI();
+  setStatus("✅ 中継・境界機器を配置しました！", "status-ok");
+}
+
+function hasDhcpServer() { return netState.homeDevices.some(d => d.isDhcp); }
+
+function assignIpsViaDhcp() {
+  let count = 0;
+  netState.homeDevices.forEach(dev => {
+    if (dev.isClient && dev.ip === "0.0.0.0") {
+      dev.ip = `192.168.1.${counters.home++}`;
+      dev.name = dev.name.replace("(未設定)", "");
+      count++;
+    }
+  });
+  return count;
+}
+
+function addDevice(type) {
+  if (type === "homePc" || type === "homeDhcp" || type === "homeFile" || type === "homePrint") {
+    if (netState.homeDevices.length >= 4) {
+      setStatus("⚠️ 自分のLANに置ける機器は最大4台までです。", "status-err");
+      return;
+    }
+    const id = "h_" + Date.now();
+    if (type === "homeDhcp") {
+      if (hasDhcpServer()) {
+        setStatus("ℹ️ DHCPサーバーはすでに配置されています。", "");
+        return;
+      }
+      netState.homeDevices.push({ id, name: "DHCPサーバ", ip: "192.168.1.254", icon: "📋", outPort: null, inPorts: [67], portText: "67", isClient: false, isDhcp: true, wrongSubnet: false });
+      const assigned = assignIpsViaDhcp();
+      renderAll();
+      updateRouteUI();
+      setStatus(assigned > 0
+        ? `📋 DHCPサーバーを設置！未割当だった ${assigned} 台のPCにIPアドレスを自動割り当てしました！`
+        : "📋 DHCPサーバーを設置しました！これから追加するPCにIPを自動割り当てします。", "status-ok");
+      return;
+    }
+    if (type === "homePc") {
+      const dhcpOn = hasDhcpServer();
+      const ip = dhcpOn ? `192.168.1.${counters.home++}` : "0.0.0.0";
+      netState.homeDevices.push({ id, name: `自宅PC${netState.homeDevices.length + 1}`, ip, icon: "💻", outPort: 50120 + netState.homeDevices.length, inPorts: null, isClient: true, wrongSubnet: false });
+      renderAll();
+      updateRouteUI();
+      setStatus(dhcpOn
+        ? `✅ DHCPにより新しいPCに ${ip} が自動で割り当てられました！`
+        : "⚠️ DHCPサーバーがないためIPは未割当(0.0.0.0)です。「＋DHCP」を置くと自動設定されます！", dhcpOn ? "status-ok" : "status-err");
+      return;
+    }
+    if (type === "homeFile") {
+      netState.homeDevices.push({ id, name: "ファイルサーバ", ip: `192.168.1.${counters.home++}`, icon: "🗄️", outPort: null, inPorts: [445], portText: "445", isClient: false, wrongSubnet: false });
+    } else if (type === "homePrint") {
+      netState.homeDevices.push({ id, name: "プリントサーバ", ip: `192.168.1.${counters.home++}`, icon: "🖨️", outPort: null, inPorts: [9100], portText: "9100", isClient: false, wrongSubnet: false });
+    }
+  } else if (type === "schoolPc") {
+    if (netState.schoolDevices.length >= 3) {
+      setStatus("⚠️ 学校LANに置ける機器は最大3台までです。", "status-err");
+      return;
+    }
+    const host = counters.school++;
+    netState.schoolDevices.push({ id: "s_" + Date.now(), name: `学校PC${host - 1}`, ip: `192.168.10.${host}`, icon: "🖥️", isClient: false });
+  } else if (type === "wanDns" || type === "wanWeb" || type === "wanMail") {
+    if (netState.wanServers.length >= 3) {
+      setStatus("⚠️ インターネット(WAN)に置けるサーバーは最大3台までです。", "status-err");
+      return;
+    }
+    if (type === "wanDns") {
+      if (netState.wanServers.some(s => s.isDns)) {
+        setStatus("ℹ️ DNSサーバーはすでに配置されています。", "");
+        return;
+      }
+      netState.wanServers.push({ id: "w_dns", name: "DNSサーバー", ip: "198.51.100.53", domain: "", icon: "📖", inPorts: [53], portText: "53(自動)", isDns: true });
+    } else if (type === "wanWeb") {
+      netState.wanServers.push({ id: "w_" + Date.now(), name: "Webサーバー", ip: "198.51.100.10", domain: "www.example.jp", icon: "🌐", inPorts: [80, 443], portText: "80 / 443" });
+    } else if (type === "wanMail") {
+      netState.wanServers.push({ id: "w_" + Date.now(), name: "メールサーバー", ip: "198.51.100.25", domain: "mail.example.jp", icon: "📧", inPorts: [25, 110], portText: "25 / 110" });
+    }
+  }
+  renderAll();
+  updateRouteUI();
+  setStatus("✅ 機器を配置しました！IPアドレスやドメイン名・ポート番号を確認して通信してみよう。", "status-ok");
+}
+
+function removeItem(category, idxOrKey) {
+  if (!stages[currentStage].isBuilder) return;
+  if (category === "infra") netState.infra[idxOrKey] = false;
+  else if (category === "home") netState.homeDevices.splice(idxOrKey, 1);
+  else if (category === "wan") netState.wanServers.splice(idxOrKey, 1);
+  else if (category === "school") netState.schoolDevices.splice(idxOrKey, 1);
+  renderAll();
+  updateRouteUI();
+  setStatus("🗑️ 機器を削除しました。", "");
+}
+
+function renderAll() {
+  const linesG = document.getElementById("linesLayer");
+  const nodesG = document.getElementById("nodesLayer");
+  const srcSel = document.getElementById("srcSelect");
+  linesG.innerHTML = "";
+  nodesG.innerHTML = "";
+  srcSel.innerHTML = "";
+
+  const inf = netState.infra;
+
+  const homeHubCoord = inf.homeAp ? infraCoords.homeAp : (inf.homeRouter ? infraCoords.homeRouter : null);
+  netState.homeDevices.forEach((dev, idx) => {
+    const [cx, cy] = homeSlots[idx];
+    dev.coords = [cx, cy];
+    if (homeHubCoord) {
+      addLine(linesG, cx, cy, homeHubCoord[0], homeHubCoord[1], dev.wrongSubnet ? "#ef4444" : (dev.ip === "0.0.0.0" ? "#94a3b8" : "#0284c7"), "2.5", "5,4");
+    }
+  });
+  if (inf.homeAp && inf.homeRouter) addLine(linesG, 167, 245, 255, 245, "#0284c7", "3", "none");
+
+  if (inf.wanRouters) {
+    if (inf.homeRouter) {
+      addLine(linesG, 255, 245, 477, 205, "#7e22ce", "3.5", "none", "lineMain1");
+      addLine(linesG, 255, 245, 405, 315, "#cbd5e1", "3", "6,4", "lineSub1_1");
+      addLine(linesG, 255, 245, 405, 420, "#cbd5e1", "3", "6,4", "lineSub2_1");
+    }
+    addLine(linesG, 405, 315, 550, 315, "#cbd5e1", "3", "6,4", "lineSub1_2");
+    addLine(linesG, 405, 420, 550, 420, "#cbd5e1", "3", "6,4", "lineSub2_2");
+
+    if (inf.schoolRouter) {
+      addLine(linesG, 477, 205, 700, 245, "#7e22ce", "3.5", "none", "lineMain2");
+      addLine(linesG, 550, 315, 700, 245, "#cbd5e1", "3", "6,4", "lineSub1_3");
+      addLine(linesG, 550, 420, 700, 245, "#cbd5e1", "3", "6,4", "lineSub2_3");
+    }
+
+    netState.wanServers.forEach((srv, idx) => {
+      const [cx, cy] = wanSlots[idx];
+      srv.coords = [cx, cy];
+      addLine(linesG, 477, 205, cx, cy, "#7e22ce", "2.5", "none", `wanLineA_${idx}`);
+      const viaX = idx === 0 ? 325 : (idx === 1 ? 630 : 477);
+      const fromX = idx === 1 ? 550 : 405;
+      addPoly(linesG, `${fromX},315 ${viaX},180 ${cx},${cy}`, "#cbd5e1", "2", "4,4", `wanLineB_${idx}`);
+      const viaX2 = idx === 0 ? 318 : (idx === 1 ? 637 : 477);
+      addPoly(linesG, `${fromX},420 ${viaX2},205 ${cx},${cy}`, "#cbd5e1", "1.8", "4,4", `wanLineD_${idx}`);
+    });
+  } else {
+    netState.wanServers.forEach((srv, idx) => { srv.coords = wanSlots[idx]; });
+  }
+
+  const schHubCoord = inf.schoolHub ? infraCoords.schoolHub : (inf.schoolRouter ? infraCoords.schoolRouter : null);
+  if (inf.schoolRouter && inf.schoolHub) addLine(linesG, 700, 245, 788, 245, "#16a34a", "3", "none");
+  netState.schoolDevices.forEach((dev, idx) => {
+    const [cx, cy] = schoolSlots[idx];
+    dev.coords = [cx, cy];
+    if (schHubCoord) addLine(linesG, schHubCoord[0], schHubCoord[1], cx, cy, "#16a34a", "2.5", "none");
+  });
+
+  netState.homeDevices.forEach((dev, idx) => {
+    const [cx, cy] = homeSlots[idx];
+    if (dev.isClient) {
+      const opt = document.createElement("option");
+      opt.value = dev.id;
+      opt.textContent = `${dev.name} (${dev.ip === "0.0.0.0" ? "未割当!" : dev.ip}) [📤出口:${dev.outPort}]`;
+      srcSel.appendChild(opt);
+    }
+    const isUnassigned = dev.ip === "0.0.0.0";
+    const badgeColor = dev.inPorts ? "#7e22ce" : (isUnassigned ? "#dc2626" : "#0284c7");
+    const badgeLabel = dev.inPorts ? `📥入口:${dev.portText}` : (isUnassigned ? "IP未割当(要DHCP)" : `📤出口:${dev.outPort}`);
+    drawCircleNode(nodesG, cx, cy, dev.icon, dev.name, isUnassigned ? "0.0.0.0" : dev.ip, badgeColor, badgeLabel, dev.wrongSubnet || isUnassigned ? "#ef4444" : "#0284c7", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("home", idx);
+      else inspectNode(`${dev.name} (${dev.ip}) - ${badgeLabel}`);
+    });
+  });
+
+  if (srcSel.options.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "（＋PCボタンで端末を置いてください）";
+    srcSel.appendChild(opt);
+  }
+
+  if (inf.homeAp) {
+    drawRectNode(nodesG, 167, 245, "📡", "Wi-Fi AP", "(IPなし)", null, null, "#fff", "#0284c7", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("infra", "homeAp");
+      else inspectNode("Wi-Fi AP - 無線電波の中継機器（IPアドレスなし）");
+    });
+  }
+  if (inf.homeRouter) {
+    drawRectNode(nodesG, 255, 245, "🛂", "自宅ルーター", "203.0.113.5", null, null, "#fef08a", "#ca8a04", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("infra", "homeRouter");
+      else inspectNode("自宅ルーター - 内側:192.168.1.1 / 外側:203.0.113.5（NAT変換）");
+    });
+  }
+
+  if (inf.wanRouters) {
+    const onWanRouterClick = () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("infra", "wanRouters");
+      else inspectNode("インターネット上の経路制御ルーター群（A / B-C / D-E）");
+    };
+    drawRouterCircle(nodesG, 477, 205, "ルーターA", "routerALabel", "#7e22ce", onWanRouterClick);
+    drawRouterCircle(nodesG, 405, 315, "ルーターB", "routerBLabel", "#64748b", onWanRouterClick);
+    drawRouterCircle(nodesG, 550, 315, "ルーターC", null, "#64748b", onWanRouterClick);
+    drawRouterCircle(nodesG, 405, 420, "ルーターD", null, "#64748b", onWanRouterClick);
+    drawRouterCircle(nodesG, 550, 420, "ルーターE", null, "#64748b", onWanRouterClick);
+  }
+
+  netState.wanServers.forEach((srv, idx) => {
+    const [cx, cy] = wanSlots[idx];
+    drawRectNode(nodesG, cx, cy, srv.icon, srv.name, srv.ip, "#7e22ce", `📥入口: ${srv.portText}`, "#fff", "#7e22ce", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("wan", idx);
+      else inspectNode(`${srv.name} (${srv.ip}${srv.domain ? " / " + srv.domain : ""}) - 📥入口: ${srv.portText}`);
+    });
+  });
+
+  if (inf.schoolRouter) {
+    drawRectNode(nodesG, 700, 245, "🛂", "学校ルーター", "198.51.100.50", "#7e22ce", "📥入口: 80/443", "#fef08a", "#ca8a04", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("infra", "schoolRouter");
+      else inspectNode("学校ルーター - 外側IP:198.51.100.50 / 📥入口: 80 または 443");
+    });
+  }
+  if (inf.schoolHub) {
+    drawRectNode(nodesG, 788, 245, "🔌", "スイッチHUB", "(IPなし)", null, null, "#fff", "#16a34a", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("infra", "schoolHub");
+      else inspectNode("スイッチングハブ - 有線ケーブルの中継機器（IPアドレスなし）");
+    });
+  }
+  netState.schoolDevices.forEach((dev, idx) => {
+    const [cx, cy] = schoolSlots[idx];
+    drawCircleNode(nodesG, cx, cy, dev.icon, dev.name, dev.ip, null, null, "#16a34a", () => {
+      if (stages[currentStage].isBuilder && !stages[currentStage].presetDhcpChallenge) removeItem("school", idx);
+      else inspectNode(`${dev.name} (${dev.ip}) - 学校LAN内の端末`);
+    });
+  });
+}
+
+function addLine(parent, x1, y1, x2, y2, stroke, width, dash, id) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  if (id) el.setAttribute("id", id);
+  el.setAttribute("x1", x1); el.setAttribute("y1", y1);
+  el.setAttribute("x2", x2); el.setAttribute("y2", y2);
+  el.setAttribute("stroke", stroke); el.setAttribute("stroke-width", width);
+  if (dash && dash !== "none") el.setAttribute("stroke-dasharray", dash);
+  parent.appendChild(el);
+}
+
+function addPoly(parent, points, stroke, width, dash, id) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+  if (id) el.setAttribute("id", id);
+  el.setAttribute("points", points);
+  el.setAttribute("fill", "none");
+  el.setAttribute("stroke", stroke); el.setAttribute("stroke-width", width);
+  if (dash && dash !== "none") el.setAttribute("stroke-dasharray", dash);
+  parent.appendChild(el);
+}
+
+function drawCircleNode(parent, cx, cy, icon, name, ip, badgeColor, badgeLabel, strokeColor, onClick) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.style.cursor = "pointer";
+  g.onclick = onClick;
+  const h = badgeLabel ? 44 : 32;
+  let badgeSvg = "";
+  if (badgeLabel) {
+    badgeSvg = `
+      <rect x="${cx - 46}" y="${cy + 49}" width="92" height="14" rx="3" fill="${badgeColor}"/>
+      <text x="${cx}" y="${cy + 59}" font-size="9" fill="#fff" font-weight="bold" text-anchor="middle">${badgeLabel}</text>
+    `;
+  }
+  g.innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="20" fill="#fff" stroke="${strokeColor}" stroke-width="2.5"/>
+    <text x="${cx}" y="${cy + 5}" font-size="16" text-anchor="middle">${icon}</text>
+    <rect x="${cx - 50}" y="${cy + 22}" width="100" height="${h}" class="label-bg"/>
+    <text x="${cx}" y="${cy + 34}" class="node-label">${name}</text>
+    <text x="${cx}" y="${cy + 46}" class="ip-label">${ip}</text>
+    ${badgeSvg}
+  `;
+  parent.appendChild(g);
+}
+
+function drawRectNode(parent, cx, cy, icon, name, ip, badgeColor, badgeLabel, fillColor, strokeColor, onClick) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.style.cursor = "pointer";
+  g.onclick = onClick;
+  const h = badgeLabel ? 46 : 31;
+  let badgeSvg = "";
+  if (badgeLabel) {
+    badgeSvg = `
+      <rect x="${cx - 48}" y="${cy + 47}" width="96" height="14" rx="3" fill="${badgeColor}"/>
+      <text x="${cx}" y="${cy + 57}" font-size="9.5" fill="#fff" font-weight="bold" text-anchor="middle">${badgeLabel}</text>
+    `;
+  }
+  g.innerHTML = `
+    <rect x="${cx - 21}" y="${cy - 21}" width="42" height="40" rx="8" fill="${fillColor}" stroke="${strokeColor}" stroke-width="2.5"/>
+    <text x="${cx}" y="${cy + 4}" font-size="17" text-anchor="middle">${icon}</text>
+    <rect x="${cx - 52}" y="${cy + 21}" width="104" height="${h}" class="label-bg"/>
+    <text x="${cx}" y="${cy + 33}" class="node-label">${name}</text>
+    <text x="${cx}" y="${cy + 45}" class="ip-label">${ip}</text>
+    ${badgeSvg}
+  `;
+  parent.appendChild(g);
+}
+
+function drawRouterCircle(parent, cx, cy, label, labelId, strokeColor, onClick) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.style.cursor = "pointer";
+  g.onclick = onClick;
+  g.innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="18" fill="#fff" stroke="${strokeColor}" stroke-width="2.2"/>
+    <text x="${cx}" y="${cy + 5}" font-size="14" text-anchor="middle">🔀</text>
+    <rect x="${cx - 44}" y="${cy + 21}" width="88" height="18" class="label-bg"/>
+    <text x="${cx}" y="${cy + 33}" class="node-label" ${labelId ? `id="${labelId}"` : ""}>${label}</text>
+  `;
+  parent.appendChild(g);
+}
+
+function toggleHint() { document.getElementById("hintText").classList.toggle("show"); }
+function toggleModal(open) { document.getElementById("dictModal").classList.toggle("open", open); }
+function cycleRoute() { routeIdx = (routeIdx + 1) % 3; updateRouteUI(); }
+
+function updateRouteUI() {
+  const st = stages[currentStage];
+  const failA = st.failedRouters.includes("routerA");
+  const failB = st.failedRouters.includes("routerB");
+
+  document.getElementById("routeLabel").textContent = routeNames[routeIdx];
+
+  const c0 = failA ? "#ef4444" : (routeIdx === 0 ? "#7e22ce" : "#cbd5e1");
+  ["lineMain1", "lineMain2"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.setAttribute("stroke", c0); el.setAttribute("stroke-dasharray", failA ? "4,4" : (routeIdx === 0 ? "none" : "6,4")); }
+  });
+  netState.wanServers.forEach((_, idx) => {
+    const el = document.getElementById(`wanLineA_${idx}`);
+    if (el) { el.setAttribute("stroke", c0); el.setAttribute("stroke-dasharray", failA ? "4,4" : (routeIdx === 0 ? "none" : "6,4")); }
+  });
+
+  const c1 = failB ? "#ef4444" : (routeIdx === 1 ? "#f97316" : "#cbd5e1");
+  ["lineSub1_1", "lineSub1_2", "lineSub1_3"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.setAttribute("stroke", c1); el.setAttribute("stroke-dasharray", failB ? "4,4" : (routeIdx === 1 ? "none" : "6,4")); }
+  });
+  netState.wanServers.forEach((_, idx) => {
+    const el = document.getElementById(`wanLineB_${idx}`);
+    if (el) { el.setAttribute("stroke", c1); el.setAttribute("stroke-dasharray", failB ? "4,4" : (routeIdx === 1 ? "none" : "6,4")); }
+  });
+
+  const c2 = routeIdx === 2 ? "#0d9488" : "#cbd5e1";
+  ["lineSub2_1", "lineSub2_2", "lineSub2_3"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.setAttribute("stroke", c2); el.setAttribute("stroke-dasharray", routeIdx === 2 ? "none" : "6,4"); }
+  });
+  netState.wanServers.forEach((_, idx) => {
+    const el = document.getElementById(`wanLineD_${idx}`);
+    if (el) { el.setAttribute("stroke", c2); el.setAttribute("stroke-dasharray", routeIdx === 2 ? "none" : "6,4"); }
+  });
+
+  const rA = document.getElementById("routerALabel");
+  if (rA) { rA.textContent = failA ? "ルーターA(故障!)" : "ルーターA"; rA.setAttribute("fill", failA ? "#dc2626" : "#1e293b"); }
+  const rB = document.getElementById("routerBLabel");
+  if (rB) { rB.textContent = failB ? "ルーターB(故障!)" : "ルーターB"; rB.setAttribute("fill", failB ? "#dc2626" : "#1e293b"); }
+}
+
+function inspectNode(msg) { setStatus("🔍 " + msg, ""); }
+
+function setStatus(text, type) {
+  const bar = document.getElementById("statusBar");
+  bar.textContent = text;
+  bar.className = "status-bar" + (type ? " " + type : "");
+}
+
+function getCoord(key) {
+  if (infraCoords[key]) return infraCoords[key];
+  const h = netState.homeDevices.find(d => d.id === key);
+  if (h) return h.coords;
+  const w = netState.wanServers.find(s => s.id === key);
+  if (w) return w.coords;
+  const s = netState.schoolDevices.find(d => d.id === key);
+  if (s) return s.coords;
+  return [167, 245];
+}
+
+function startPacket() {
+  if (animating) return;
+  const st = stages[currentStage];
+  const srcId = document.getElementById("srcSelect").value;
+  const srcNode = netState.homeDevices.find(d => d.id === srcId);
+  let dstInput = document.getElementById("dstIp").value.trim();
+  const port = Number(document.getElementById("dstPort").value.trim() || 0);
+  const inf = netState.infra;
+
+  if (!srcNode) {
+    setStatus("⚠️ 自分のLANにPCまたはスマホを配置してください！", "status-err");
+    return;
+  }
+  if (srcNode.ip === "0.0.0.0") {
+    setStatus("❌ 通信失敗！送信元PCにIPアドレスがありません（0.0.0.0）。「＋DHCP」を置いて自動割り当てしよう！", "status-err");
+    return;
+  }
+  if (!dstInput) {
+    setStatus("⚠️ 宛先IPアドレス または ドメイン名（例: www.example.jp）を入力してください！", "status-err");
+    return;
+  }
+
+  document.getElementById("monSrc").textContent = `${srcNode.ip} (📤${srcNode.outPort})`;
+  document.getElementById("monDst").textContent = `${dstInput} (📥${port || "?"})`;
+
+  if (srcNode.wrongSubnet) {
+    runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : [])], {
+      ok: false,
+      failMsg: `❌ 通信失敗！別クラス(${srcNode.ip})はネットワーク部(192.168.2)が違うため通信できません！`
+    });
+    return;
+  }
+
+  let resolvedByDns = false;
+  let dnsPathPrefix = [];
+  if (/[a-zA-Z]/.test(dstInput)) {
+    const dnsSrv = netState.wanServers.find(s => s.isDns);
+    const domainTarget = netState.wanServers.find(s => s.domain && s.domain.toLowerCase() === dstInput.toLowerCase());
+
+    if (!inf.homeRouter || !inf.wanRouters) {
+      setStatus("❌ 名前解決エラー！外部のDNSサーバーへ問い合わせるためのルーターがありません！", "status-err");
+      return;
+    }
+    if (!dnsSrv) {
+      runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter"], {
+        ok: false,
+        failMsg: `📖 DNSエラー！「${dstInput}」をIPアドレスに変換できません。WANに「＋DNS Srv」を配置しよう！`
+      });
+      return;
+    }
+    const wanRouterMid = routeIdx === 0 ? "routerA" : (routeIdx === 1 ? "routerB" : "routerD");
+    if (!domainTarget) {
+      runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter", wanRouterMid, dnsSrv.id], {
+        ok: false,
+        failMsg: `📖 DNSエラー！DNSサーバーに「${dstInput}」は登録されていません（例: www.example.jp / mail.example.jp）。`
+      });
+      return;
+    }
+    if (st.failedRouters.includes(wanRouterMid)) {
+      runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter", wanRouterMid], {
+        ok: false,
+        failMsg: `💥 通信失敗！DNSサーバーへ向かう途中の「${wanRouterMid}」が故障しています！ルートを切り替えよう！`
+      });
+      return;
+    }
+
+    resolvedByDns = true;
+    dstInput = domainTarget.ip;
+    dnsPathPrefix = [srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter", wanRouterMid, dnsSrv.id, wanRouterMid];
+    document.getElementById("monDst").textContent = `${dstInput} (DNS:53解決済 ➔ 📥${port})`;
+  }
+
+  const targetHome = netState.homeDevices.find(d => d.ip === dstInput);
+  const targetWan = netState.wanServers.find(s => s.ip === dstInput);
+  const isSchoolTarget = (dstInput === "198.51.100.50");
+
+  if (targetHome) {
+    if (targetHome.wrongSubnet) {
+      setStatus(`❌ 宛先(${dstInput})は別ネットワーク(192.168.2.x)のため直接届きません！`, "status-err");
+      return;
+    }
+    if (!inf.homeAp && !inf.homeRouter) {
+      setStatus("❌ 通信失敗！LAN内にWi-Fi APやルーターがないため機器同士がつながっていません！", "status-err");
+      return;
+    }
+    const mid = inf.homeAp ? "homeAp" : "homeRouter";
+    const path = [srcNode.id, mid, targetHome.id];
+    if (targetHome.inPorts && !targetHome.inPorts.includes(port)) {
+      runAnimation(path, {
+        ok: false,
+        failMsg: `🚪 入口ポート拒否！${targetHome.name}には届きましたが、📥入口(Port:${port})が閉まっています（正解:${targetHome.portText}）！`
+      });
+      return;
+    }
+    runAnimation(path, {
+      ok: true,
+      missionClear: st.check({ src: srcNode.id, dst: dstInput, port, routeIdx, resolvedByDns }),
+      targetName: targetHome.name,
+      port
+    });
+    return;
+  }
+
+  if (!inf.homeRouter) {
+    runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : [])], {
+      ok: false,
+      failMsg: "❌ 出口エラー！自宅LANに「自宅ルーター」がないためWANへ出られません！"
+    });
+    return;
+  }
+  if (!inf.wanRouters) {
+    runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter"], {
+      ok: false,
+      failMsg: "❌ 経路エラー！WANに「WANルーター」が設置されていないため中継できません！"
+    });
+    return;
+  }
+
+  let path = [];
+  let validPorts = null;
+  let targetName = "";
+
+  if (targetWan) {
+    targetName = targetWan.name;
+    validPorts = targetWan.inPorts;
+    const wanIdx = netState.wanServers.indexOf(targetWan);
+    if (resolvedByDns) {
+      path = [...dnsPathPrefix, targetWan.id];
+    } else {
+      const startSeg = [srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter"];
+      if (routeIdx === 0) path = [...startSeg, "routerA", targetWan.id];
+      else if (routeIdx === 1) path = [...startSeg, "routerB", ...(wanIdx === 1 ? ["routerC"] : []), targetWan.id];
+      else path = [...startSeg, "routerD", ...(wanIdx === 1 ? ["routerE"] : []), targetWan.id];
+    }
+  } else if (isSchoolTarget) {
+    if (!inf.schoolRouter) {
+      runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter", "routerA"], {
+        ok: false,
+        failMsg: "❌ 通信失敗！学校LANに「学校ルーター」がないため受け取れません！"
+      });
+      return;
+    }
+    targetName = "学校LAN";
+    validPorts = [80, 443];
+    const startSeg = [srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter"];
+    const wanSeg = routeIdx === 0 ? ["routerA"] : (routeIdx === 1 ? ["routerB", "routerC"] : ["routerD", "routerE"]);
+    const endSeg = ["schoolRouter", ...(inf.schoolHub ? ["schoolHub"] : []), ...(netState.schoolDevices[0] ? [netState.schoolDevices[0].id] : [])];
+    path = [...startSeg, ...wanSeg, ...endSeg];
+  } else {
+    runAnimation([srcNode.id, ...(inf.homeAp ? ["homeAp"] : []), "homeRouter"], {
+      ok: false,
+      failMsg: `❌ 宛先不明エラー！IPアドレス「${dstInput}」は見つからないためルーターで破棄されました。`
+    });
+    return;
+  }
+
+  for (let i = 0; i < path.length; i++) {
+    if (st.failedRouters.includes(path[i])) {
+      runAnimation(path.slice(0, i + 1), {
+        ok: false,
+        failMsg: `💥 通信失敗！途中の「${path[i]}」が故障しています！ルートを切り替えよう！`
+      });
+      return;
+    }
+  }
+
+  if (validPorts && !validPorts.includes(port)) {
+    runAnimation(path, {
+      ok: false,
+      failMsg: `🚪 入口ポート拒否エラー！${targetName}には届きましたが、📥入口ドア(Port:${port})が閉まっています！`
+    });
+    return;
+  }
+
+  runAnimation(path, {
+    ok: true,
+    missionClear: st.check({ src: srcNode.id, dst: dstInput, port, routeIdx, resolvedByDns }),
+    targetName,
+    port,
+    resolvedByDns
+  });
+}
+
+function runAnimation(nodes, outcome) {
+  animating = true;
+  const pkt = document.getElementById("packet");
+  const pktBg = document.getElementById("packetBg");
+  const pktIcon = document.getElementById("packetIcon");
+
+  pktBg.setAttribute("fill", "#2563eb");
+  pktIcon.textContent = "✉️";
+  pkt.setAttribute("visibility", "visible");
+
+  let step = 0;
+
+  function nextSegment() {
+    if (step >= nodes.length - 1) {
+      animating = false;
+      if (!outcome.ok) {
+        pktBg.setAttribute("fill", "#ef4444");
+        pktIcon.textContent = "💥";
+        setStatus(outcome.failMsg, "status-err");
+        return;
+      }
+
+      pktBg.setAttribute("fill", "#16a34a");
+      pktIcon.textContent = "✅";
+      const st = stages[currentStage];
+
+      if (outcome.missionClear) {
+        cleared.add(currentStage);
+        initSelect();
+        const dnsNote = outcome.resolvedByDns ? "📖DNS(53)名前解決 ➔ " : "";
+        const detailMsg = `${dnsNote}${outcome.targetName} の 📥入口ポート:${outcome.port || "LAN内直接"} への通信に成功しました！`;
+        setStatus(`🎉 クリア！${detailMsg}`, "status-ok");
+        if (currentStage >= 1) {
+          showClearModal(st.title, detailMsg);
+        }
+      } else {
+        if (st.requiresDns && !outcome.resolvedByDns) {
+          setStatus("ℹ️ IPアドレスを直接指定したためDNSをスキップして届きました。このステージでは「ドメイン名」を入力してクリアしよう！", "status-err");
+        } else {
+          setStatus("⚠️ パケットは届きましたが、ステージの指定条件（ドメイン名・宛先IP・サービスポート・ルート）を見直そう！", "status-err");
+        }
+      }
+      return;
+    }
+
+    const fromKey = nodes[step];
+    const toKey = nodes[step + 1];
+    const [x1, y1] = getCoord(fromKey);
+    const [x2, y2] = getCoord(toKey);
+
+    if (fromKey === "w_dns") {
+      setStatus("📖 DNSサーバー(Port:53)で名前解決成功！ドメイン名をIPアドレスに変換して目的のサーバーへ向かいます。", "");
+    } else if (fromKey === "homeRouter") {
+      document.getElementById("monSrc").textContent = "203.0.113.5 (📤61001 NAT!)";
+      setStatus("🛂 自宅ルーターでNAT作動！IPと📤出口ポートをグローバル用(203.0.113.5:61001)に変換しました。", "");
+    } else if (fromKey === "schoolRouter") {
+      document.getElementById("monDst").textContent = "校内端末へ変換!";
+      setStatus("🛂 学校ルーターでNAT作動！学校の住所＋📥入口ポートから校内端末へ転送しました。", "");
+    } else {
+      setStatus("📡 パケット移動中...", "");
+    }
+
+    let progress = 0;
+    const timer = setInterval(() => {
+      progress += 0.05;
+      const cx = x1 + (x2 - x1) * progress;
+      const cy = y1 + (y2 - y1) * progress;
+      pkt.setAttribute("transform", `translate(${cx}, ${cy})`);
+      if (progress >= 1) {
+        clearInterval(timer);
+        step++;
+        nextSegment();
+      }
+    }, 22);
+  }
+  nextSegment();
+}
+
+initSelect();
+loadStage();
+</script>
+</body>
+</html>
